@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disease Intelligence System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #2b6cb0;
+      color: white;
+      padding: 1.5rem 2rem;
+      text-align: center;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 600; }
+    header p  { font-size: 0.95rem; opacity: 0.85; margin-top: 4px; }
+
+    .container {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+    }
+
+    .search-box {
+      background: white;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      border: 1px solid #e2e8f0;
+    }
+    .search-box label {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #4a5568;
+      display: block;
+      margin-bottom: 8px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .search-box input:focus { border-color: #2b6cb0; }
+
+    .symptoms-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 4px;
+    }
+
+    .symptom-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #f7fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-size: 0.88rem;
+    }
+    .symptom-item:hover   { background: #ebf4ff; border-color: #2b6cb0; }
+    .symptom-item.checked { background: #ebf4ff; border-color: #2b6cb0; }
+    .symptom-item input   { accent-color: #2b6cb0; width: 15px; height: 15px; }
+
+    .selected-count {
+      font-size: 0.85rem;
+      color: #4a5568;
+      margin-top: 10px;
+    }
+    .selected-count span { font-weight: 600; color: #2b6cb0; }
+
+    .predict-btn {
+      width: 100%;
+      padding: 14px;
+      background: #2b6cb0;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 1rem;
+      transition: background 0.2s;
+    }
+    .predict-btn:hover    { background: #2c5282; }
+    .predict-btn:disabled { background: #a0aec0; cursor: not-allowed; }
+
+    .result-section { display: none; }
+
+    .disease-banner {
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .banner-high   { background: #c6f6d5; border: 1px solid #68d391; }
+    .banner-medium { background: #fefcbf; border: 1px solid #f6e05e; }
+    .banner-low    { background: #fed7d7; border: 1px solid #fc8181; }
+
+    .disease-name  { font-size: 1.4rem; font-weight: 700; color: #1a202c; }
+    .confidence    { font-size: 0.9rem; color: #4a5568; margin-top: 4px; }
+
+    .progress-bar-wrap {
+      background: #e2e8f0;
+      border-radius: 99px;
+      height: 8px;
+      width: 180px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: #2b6cb0;
+      transition: width 0.5s;
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 1.25rem;
+      border: 1px solid #e2e8f0;
+    }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 99px;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+    .title-prec { background: #fed7d7; color: #9b2335; }
+    .title-risk { background: #fefcbf; color: #7b6008; }
+    .title-med  { background: #c6f6d5; color: #276749; }
+
+    .card ul { list-style: none; }
+    .card ul li {
+      font-size: 0.9rem;
+      padding: 6px 0;
+      border-bottom: 1px solid #f0f4f8;
+      color: #2d3748;
+    }
+    .card ul li:last-child { border-bottom: none; }
+    .card ul li::before   { content: "— "; color: #a0aec0; }
+
+    .no-data { font-size: 0.88rem; color: #a0aec0; font-style: italic; }
+
+    .disclaimer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #a0aec0;
+      margin-top: 1rem;
+      padding-bottom: 2rem;
+    }
+
+    .loader {
+      display: none;
+      text-align: center;
+      padding: 2rem;
+      color: #4a5568;
+      font-size: 0.95rem;
+    }
+
+    .warning-box {
+      background: #fefcbf;
+      border: 1px solid #f6e05e;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #7b6008;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Disease Intelligence System</h1>
+  <p>Select your symptoms to get instant disease prediction with 
+     precautions, risk factors, and medicines</p>
+</header>
+
+<div class="container">
+
+  <!-- Symptom selector -->
+  <div class="search-box">
+    <label>Search and select your symptoms:</label>
+    <input type="text" id="search-input"
+           placeholder="Type to filter symptoms..."
+           oninput="filterSymptoms()">
+    <div class="symptoms-grid" id="symptoms-grid">
+      <p style="color:#a0aec0;font-size:0.9rem;">Loading symptoms...</p>
+    </div>
+    <div class="selected-count">
+      Selected: <span id="selected-count">0</span> symptoms
+    </div>
+    <button class="predict-btn" id="predict-btn"
+            onclick="predict()" disabled>
+      Predict Disease
+    </button>
+  </div>
+
+  <!-- Loader -->
+  <div class="loader" id="loader">Analyzing symptoms...</div>
+
+  <!-- Results -->
+  <div class="result-section" id="result-section">
+
+    <div class="disease-banner" id="disease-banner">
+      <div>
+        <div class="disease-name" id="disease-name"></div>
+        <div class="confidence"   id="confidence-text"></div>
+      </div>
+      <div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="warnings-box"></div>
+
+    <div class="cards-grid">
+      <div class="card">
+        <span class="card-title title-prec">Precautions</span>
+        <ul id="prec-list"></ul>
+      </div>
+      <div class="card">
+        <span class="card-title title-risk">Risk Factors</span>
+        <ul id="risk-list"></ul>
+      </div>
+      <div class="card">
+        <span class="card-title title-med">Medicines</span>
+        <ul id="med-list"></ul>
+      </div>
+    </div>
+
+    <p class="disclaimer">
+      This tool is for educational purposes only and is not a substitute 
+      for professional medical advice. Always consult a qualified doctor.
+    </p>
+  </div>
+
+</div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let allSymptoms   = [];
+  let allFeatures   = [];
+  let selectedFeats = new Set();
+
+  // ── Load symptoms from API on page load ────────────────────────────
+  async function loadSymptoms() {
+    const res  = await fetch(`${API}/symptoms`);
+    const data = await res.json();
+    allSymptoms = data.symptoms;
+    allFeatures = data.features;
+    renderSymptoms(allSymptoms);
+  }
+
+  // ── Render symptom checkboxes ──────────────────────────────────────
+  function renderSymptoms(list) {
+    const grid = document.getElementById('symptoms-grid');
+    grid.innerHTML = list.map((s, i) => {
+      const feat    = allFeatures[allSymptoms.indexOf(s)];
+      const checked = selectedFeats.has(feat);
+      return `
+        <div class="symptom-item ${checked ? 'checked' : ''}"
+             id="item-${i}" onclick="toggleSymptom('${feat}', ${i})">
+          <input type="checkbox" ${checked ? 'checked' : ''}
+                 onclick="event.stopPropagation()">
+          <span>${s}</span>
+        </div>`;
+    }).join('');
+  }
+
+  // ── Filter symptoms by search input ───────────────────────────────
+  function filterSymptoms() {
+    const q       = document.getElementById('search-input')
+                             .value.toLowerCase();
+    const filtered = allSymptoms.filter(s => s.toLowerCase().includes(q));
+    renderSymptoms(filtered);
+  }
+
+  // ── Toggle symptom selection ───────────────────────────────────────
+  function toggleSymptom(feat, idx) {
+    if (selectedFeats.has(feat)) {
+      selectedFeats.delete(feat);
+    } else {
+      selectedFeats.add(feat);
+    }
+    document.getElementById('selected-count').textContent =
+      selectedFeats.size;
+    document.getElementById('predict-btn').disabled =
+      selectedFeats.size === 0;
+    filterSymptoms();
+  }
+
+  // ── Call predict API ───────────────────────────────────────────────
+  async function predict() {
+    if (selectedFeats.size === 0) return;
+
+    document.getElementById('loader').style.display        = 'block';
+    document.getElementById('result-section').style.display = 'none';
+    document.getElementById('predict-btn').disabled         = true;
+
+    try {
+      const res  = await fetch(`${API}/predict`, {
+        method : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body   : JSON.stringify({ symptoms: [...selectedFeats] })
+      });
+      const data = await res.json();
+      displayResult(data);
+    } catch (err) {
+      alert('Error connecting to the API. Make sure main.py is running.');
+    } finally {
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('predict-btn').disabled = false;
+    }
+  }
+
+  // ── Display results ────────────────────────────────────────────────
+  function displayResult(data) {
+    const section = document.getElementById('result-section');
+    section.style.display = 'block';
+
+    // Disease banner
+    const banner = document.getElementById('disease-banner');
+    banner.className = 'disease-banner ' +
+      (data.confidence_pct >= 80 ? 'banner-high'   :
+       data.confidence_pct >= 60 ? 'banner-medium'  : 'banner-low');
+
+    document.getElementById('disease-name').textContent =
+      data.disease;
+    document.getElementById('confidence-text').textContent =
+      `Confidence: ${data.confidence_pct}%`;
+    document.getElementById('progress-fill').style.width =
+      `${data.confidence_pct}%`;
+
+    // Warnings
+    const wbox = document.getElementById('warnings-box');
+    wbox.innerHTML = data.warnings.length
+      ? `<div class="warning-box">${data.warnings.join('<br>')}</div>`
+      : '';
+
+    // Fill lists
+    function fillList(id, items) {
+      const ul = document.getElementById(id);
+      ul.innerHTML = items.length
+        ? items.map(i => `<li>${i}</li>`).join('')
+        : '<p class="no-data">No data available.</p>';
+    }
+
+    fillList('prec-list', data.precautions);
+    fillList('risk-list', data.risk_factors);
+    fillList('med-list',  data.medicines);
+
+    section.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  loadSymptoms();
+</script>
+</body>
+</html>
